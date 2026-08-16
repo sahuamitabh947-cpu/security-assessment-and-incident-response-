@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SecOps Platform{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <div class="app-layout">
+    <nav class="sidebar">
+      <div class="sidebar-logo">
+        <h1>SecOps</h1>
+        <span>Security Assessment & IR</span>
+      </div>
+      <ul class="nav-links">
+        <li><a href="/" data-page="dashboard"><span class="icon">&#9632;</span> Dashboard</a></li>
+        <li><a href="/incidents" data-page="incidents"><span class="icon">&#9888;</span> Incidents</a></li>
+        <li><a href="/assessments" data-page="assessments"><span class="icon">&#128269;</span> Assessments</a></li>
+        <li><a href="/findings" data-page="findings"><span class="icon">&#9888;</span> Findings</a></li>
+        <li><a href="/assets" data-page="assets"><span class="icon">&#128187;</span> Assets</a></li>
+        <li><a href="/playbooks" data-page="playbooks"><span class="icon">&#128214;</span> Playbooks</a></li>
+      </ul>
+    </nav>
+    <main class="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

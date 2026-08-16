@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - SecOps Platform{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>Security Operations Dashboard</h2>
+</div>
+
+<div class="stats-grid" id="stats-grid">
+  <div class="stat-card critical"><div class="label">Open Incidents</div><div class="value" id="stat-incidents">—</div></div>
+  <div class="stat-card critical"><div class="label">Critical Incidents</div><div class="value" id="stat-critical">—</div></div>
+  <div class="stat-card warning"><div class="label">Open Findings</div><div class="value" id="stat-findings">—</div></div>
+  <div class="stat-card high"><div class="label">Critical Findings</div><div class="value" id="stat-crit-findings">—</div></div>
+  <div class="stat-card info"><div class="label">Active Assessments</div><div class="value" id="stat-assessments">—</div></div>
+  <div class="stat-card success"><div class="label">Total Assets</div><div class="value" id="stat-assets">—</div></div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header"><h3>Incident Severity Breakdown</h3></div>
+    <div class="severity-bars" id="severity-bars"></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3>Recent Incidents</h3><a href="/incidents" class="btn btn-sm btn-secondary">View All</a></div>
+    <div class="table-container">
+      <table>
+        <thead><tr><th>Title</th><th>Severity</th><th>Status</th><th>Detected</th></tr></thead>
+        <tbody id="recent-incidents"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3>Recent Open Findings</h3><a href="/findings" class="btn btn-sm btn-secondary">View All</a></div>
+  <div class="table-container">
+    <table>
+      <thead><tr><th>Finding</th><th>Severity</th><th>CVSS</th><th>Status</th></tr></thead>
+      <tbody id="recent-findings"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+setActiveNav("dashboard");
+
+async function loadDashboard() {
+  const data = await apiFetch("/dashboard");
+
+  document.getElementById("stat-incidents").textContent = data.open_incidents;
+  document.getElementById("stat-critical").textContent = data.critical_incidents;
+  document.getElementById("stat-findings").textContent = data.open_findings;
+  document.getElementById("stat-crit-findings").textContent = data.critical_findings;
+  document.getElementById("stat-assessments").textContent = data.active_assessments;
+  document.getElementById("stat-assets").textContent = data.total_assets;
+
+  const maxCount = Math.max(...Object.values(data.severity_breakdown), 1);
+  const barsEl = document.getElementById("severity-bars");
+  barsEl.innerHTML = Object.entries(data.severity_breakdown).map(([sev, count]) => `
+    <div class="severity-bar-row">
+      <span class="label">${sev}</span>
+      <div class="bar-track"><div class="bar-fill bar-${sev}" style="width:${(count / maxCount) * 100}%"></div></div>
+      <span class="count">${count}</span>
+    </div>
+  `).join("");
+
+  document.getElementById("recent-incidents").innerHTML = data.recent_incidents.map(i => `
+    <tr>
+      <td><a href="/incidents/${i.id}">${i.title}</a></td>
+      <td>${badge(i.severity)}</td>
+      <td>${badge(i.status)}</td>
+      <td>${formatDate(i.detected_at)}</td>
+    </tr>
+  `).join("") || '<tr><td colspan="4" class="empty-state">No incidents</td></tr>';
+
+  document.getElementById("recent-findings").innerHTML = data.recent_findings.map(f => `
+    <tr>
+      <td>${f.title}</td>
+      <td>${badge(f.severity)}</td>
+      <td>${f.cvss_score ?? "—"}</td>
+      <td>${badge(f.status)}</td>
+    </tr>
+  `).join("") || '<tr><td colspan="4" class="empty-state">No open findings</td></tr>';
+}
+
+loadDashboard();
+</script>
+{% endblock %}

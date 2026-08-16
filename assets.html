@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Assets - SecOps Platform{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>Asset Inventory</h2>
+  <button class="btn btn-primary" onclick="openModal('create-modal')">+ Add Asset</button>
+</div>
+
+<div class="card">
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th><th>Type</th><th>IP Address</th><th>Owner</th>
+          <th>Criticality</th><th>Status</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="assets-table"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="create-modal">
+  <div class="modal">
+    <h3>Add Asset</h3>
+    <form id="create-form" onsubmit="createAsset(event)">
+      <div class="form-group">
+        <label>Name</label>
+        <input class="form-control" name="name" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Type</label>
+          <select class="form-control" name="asset_type">
+            <option value="server">Server</option>
+            <option value="database">Database</option>
+            <option value="endpoint">Endpoint</option>
+            <option value="application">Application</option>
+            <option value="network">Network Device</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>IP Address</label>
+          <input class="form-control" name="ip_address">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Owner</label>
+          <input class="form-control" name="owner">
+        </div>
+        <div class="form-group">
+          <label>Criticality</label>
+          <select class="form-control" name="criticality">
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('create-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Asset</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+setActiveNav("assets");
+
+async function loadAssets() {
+  const items = await apiFetch("/assets");
+  document.getElementById("assets-table").innerHTML = items.map(a => `
+    <tr>
+      <td>${a.name}</td>
+      <td>${a.asset_type}</td>
+      <td>${a.ip_address || "—"}</td>
+      <td>${a.owner || "—"}</td>
+      <td>${badge(a.criticality)}</td>
+      <td>${badge(a.status)}</td>
+      <td><button class="btn btn-sm btn-danger" onclick="deleteAsset(${a.id})">Delete</button></td>
+    </tr>
+  `).join("") || '<tr><td colspan="7" class="empty-state">No assets</td></tr>';
+}
+
+async function createAsset(e) {
+  e.preventDefault();
+  const data = getFormData("create-form");
+  await apiFetch("/assets", { method: "POST", body: JSON.stringify(data) });
+  closeModal("create-modal");
+  document.getElementById("create-form").reset();
+  showToast("Asset added");
+  loadAssets();
+}
+
+async function deleteAsset(id) {
+  if (!confirm("Delete this asset?")) return;
+  await apiFetch(`/assets/${id}`, { method: "DELETE" });
+  showToast("Asset deleted");
+  loadAssets();
+}
+
+loadAssets();
+</script>
+{% endblock %}

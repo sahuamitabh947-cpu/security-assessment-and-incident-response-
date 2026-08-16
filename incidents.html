@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Incidents - SecOps Platform{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h2>Incident Response</h2>
+  <button class="btn btn-primary" onclick="openModal('create-modal')">+ Report Incident</button>
+</div>
+
+<div class="filter-bar">
+  <select class="form-control" id="filter-status" onchange="loadIncidents()">
+    <option value="">All Statuses</option>
+    <option value="open">Open</option>
+    <option value="investigating">Investigating</option>
+    <option value="contained">Contained</option>
+    <option value="resolved">Resolved</option>
+    <option value="closed">Closed</option>
+  </select>
+  <select class="form-control" id="filter-severity" onchange="loadIncidents()">
+    <option value="">All Severities</option>
+    <option value="critical">Critical</option>
+    <option value="high">High</option>
+    <option value="medium">Medium</option>
+    <option value="low">Low</option>
+  </select>
+</div>
+
+<div class="card">
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Title</th><th>Severity</th><th>Status</th>
+          <th>Category</th><th>Assigned To</th><th>Asset</th><th>Detected</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="incidents-table"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="create-modal">
+  <div class="modal">
+    <h3>Report New Incident</h3>
+    <form id="create-form" onsubmit="createIncident(event)">
+      <div class="form-group">
+        <label>Title</label>
+        <input class="form-control" name="title" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Severity</label>
+          <select class="form-control" name="severity">
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium" selected>Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select class="form-control" name="category">
+            <option value="malware">Malware</option>
+            <option value="phishing">Phishing</option>
+            <option value="unauthorized_access">Unauthorized Access</option>
+            <option value="data_breach">Data Breach</option>
+            <option value="ddos">DDoS</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea class="form-control" name="description" rows="3"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Assigned To</label>
+          <input class="form-control" name="assigned_to">
+        </div>
+        <div class="form-group">
+          <label>Asset</label>
+          <select class="form-control" name="asset_id" id="asset-select"></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Playbook</label>
+        <select class="form-control" name="playbook_id" id="playbook-select"></select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('create-modal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Incident</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+setActiveNav("incidents");
+
+async function loadIncidents() {
+  const status = document.getElementById("filter-status").value;
+  const severity = document.getElementById("filter-severity").value;
+  let url = "/incidents?";
+  if (status) url += `status=${status}&`;
+  if (severity) url += `severity=${severity}&`;
+
+  const incidents = await apiFetch(url);
+  document.getElementById("incidents-table").innerHTML = incidents.map(i => `
+    <tr>
+      <td>#${i.id}</td>
+      <td><a href="/incidents/${i.id}">${i.title}</a></td>
+      <td>${badge(i.severity)}</td>
+      <td>${badge(i.status)}</td>
+      <td>${i.category || "—"}</td>
+      <td>${i.assigned_to || "—"}</td>
+      <td>${i.asset_name || "—"}</td>
+      <td>${formatDate(i.detected_at)}</td>
+      <td><a href="/incidents/${i.id}" class="btn btn-sm btn-secondary">View</a></td>
+    </tr>
+  `).join("") || '<tr><td colspan="9" class="empty-state">No incidents found</td></tr>';
+}
+
+async function createIncident(e) {
+  e.preventDefault();
+  const data = getFormData("create-form");
+  if (data.asset_id) data.asset_id = parseInt(data.asset_id);
+  if (data.playbook_id) data.playbook_id = parseInt(data.playbook_id);
+  await apiFetch("/incidents", { method: "POST", body: JSON.stringify(data) });
+  closeModal("create-modal");
+  document.getElementById("create-form").reset();
+  showToast("Incident created successfully");
+  loadIncidents();
+}
+
+async function init() {
+  const [assets, playbooks] = await Promise.all([
+    apiFetch("/assets"),
+    apiFetch("/playbooks"),
+  ]);
+  populateSelect("asset-select", assets, "id", "name", "Select asset...");
+  populateSelect("playbook-select", playbooks, "id", "name", "Select playbook...");
+  loadIncidents();
+}
+
+init();
+</script>
+{% endblock %}
